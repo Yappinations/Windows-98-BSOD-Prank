@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Windows</title>
+
+<style>
+body {
+  margin: 0;
+  background: #008080;
+  font-family: "MS Sans Serif", Tahoma, Arial;
+  overflow: hidden;
+}
+
+/* ---- Error window ---- */
+.win98 {
+  position: absolute;
+  width: 360px;
+  background: #c0c0c0;
+  border: 2px solid black;
+  box-shadow: 2px 2px #404040;
+}
+
+.titlebar {
+  background: linear-gradient(to right, #000080, #1084d0);
+  color: white;
+  padding: 3px 6px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.content {
+  padding: 10px;
+  font-size: 12px;
+  color: black;
+}
+
+.button {
+  margin: 12px auto 0;
+  width: 70px;
+  text-align: center;
+  padding: 3px;
+  background: #c0c0c0;
+  border: 2px solid;
+  border-color: #ffffff #000000 #000000 #ffffff;
+}
+
+/* ---- BSOD ---- */
+#bsod {
+  position: fixed;
+  inset: 0;
+  background: #0000aa;
+  color: white;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  padding: 40px;
+  display: none;
+  cursor: none;
+  z-index: 9999;
+}
+</style>
+</head>
+
+<body>
+
+<div id="bsod">
+  <p>An error has occurred. To continue:</p>
+
+  <p>
+  Press CTRL+ALT+DEL to restart your computer.
+  If you do this, you will lose any unsaved information
+  in all open applications.
+  </p>
+
+  <p>
+  Error: 0E : 0028 : C0011E36
+  </p>
+
+  <p>
+  Press any key to continue _
+  </p>
+</div>
+
+<script>
+/* ---------- AUDIO (Win98-style double beep) ---------- */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const audioCtx = new AudioCtx();
+
+function beep(freq, dur) {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = "square";
+  osc.frequency.value = freq;
+
+  gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    audioCtx.currentTime + dur
+  );
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start();
+  osc.stop(audioCtx.currentTime + dur);
+}
+
+function win98ErrorSound() {
+  beep(600, 0.18);
+  setTimeout(() => beep(800, 0.18), 200);
+}
+
+/* ---------- ERROR SPAWNING ---------- */
+const MAX = 22;
+let count = 0;
+let delay = 1400;
+let spawning = true;
+let spawnTimer;
+
+function spawn() {
+  if (!spawning) return;
+
+  if (count >= MAX) {
+    triggerBSOD();
+    return;
+  }
+
+  count++;
+  win98ErrorSound();
+
+  const w = document.createElement("div");
+  w.className = "win98";
+  w.style.left = Math.random() * (innerWidth - 380) + "px";
+  w.style.top = Math.random() * (innerHeight - 200) + "px";
+
+  w.innerHTML = `
+    <div class="titlebar">Windows</div>
+    <div class="content">
+      A fatal exception 0E has occurred at 0028:C0011E36
+      in VxD VMM(01) + 00010E36.<br><br>
+
+      The current application will be terminated.<br><br>
+
+      * Press any key to terminate the current application.<br>
+      * Press CTRL+ALT+DEL again to restart your computer.
+
+      <div class="button">OK</div>
+    </div>
+  `;
+
+  document.body.appendChild(w);
+}
+
+/* ---------- LOOP ---------- */
+function loop() {
+  spawn();
+  if (delay > 400) delay -= 120;
+  spawnTimer = setTimeout(loop, delay);
+}
+
+/* ---------- BSOD ---------- */
+function triggerBSOD() {
+  spawning = false;
+  clearTimeout(spawnTimer);
+
+  // clear errors
+  document.querySelectorAll(".win98").forEach(e => e.remove());
+
+  // show BSOD
+  const bsod = document.getElementById("bsod");
+  bsod.style.display = "block";
+
+  // final fatal sound
+  setTimeout(() => {
+    beep(400, 0.3);
+    setTimeout(() => beep(300, 0.4), 300);
+  }, 200);
+}
+
+/* ---------- START ---------- */
+setTimeout(() => {
+  audioCtx.resume();
+  spawn();
+  loop();
+}, 400);
+</script>
+
+</body>
+</html>
